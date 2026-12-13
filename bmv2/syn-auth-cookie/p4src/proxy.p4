@@ -258,13 +258,13 @@ control MyIngress(inout headers hdr,
         // compute the hash over source address and port number in addition to time counter
         //check if you need information for the server as well inside the hash or just the client!
         hash(hash_value,
-	    HashAlgorithm.crc32,
+	    HashAlgorithm.crc16,
 	    (bit<24>)0,
 	    { clientIPAddress,
               clientPortNum,
               time
             },
-	      (bit<32>)16777216);
+	     (bit<24>)2^24);
 
         //TODO: find an alternative way to concatenate bit strings --> P4_16 spec says ++ but it does not work!
 	bit <8> temp = (bit<8>)time;
@@ -285,13 +285,13 @@ control MyIngress(inout headers hdr,
 
         // compute the hash over source address and port number in addition to time counter
         hash(hash_value,
-	    HashAlgorithm.crc32,
+	    HashAlgorithm.crc16,
 	    (bit<24>)0,
 	    { hdr.ipv4.srcAddr,
               hdr.tcp.srcPort,
               time
             },
-	     (bit<32>)16777216);
+	     (bit<24>)2^24);
 
         // find an alternative way to concatenate bit strings --> P4_16 spec says ++ but it does not work !
 	bit <8> temp = (bit<8>)time;
