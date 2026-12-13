@@ -1,6 +1,6 @@
 # P4/BMv2 SYN proxy examples
 
-This directory contains four experimental TCP SYN proxy examples. Their READMEs explain how to run each one on the modern BMv2 VM. The distinction below matters when interpreting the `test_incomplete_syn.py` result: **blocking one SYN does not imply that a second SYN from the same source will be blocked**.
+This directory contains several experimental TCP SYN proxy examples. The table compares the core designs; each variant has its own README. The distinction below matters when interpreting the `test_incomplete_syn.py` result: **blocking one SYN does not imply that a second SYN from the same source will be blocked**.
 
 | Example | When the server first sees a client SYN | State used afterward |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ This directory contains four experimental TCP SYN proxy examples. Their READMEs 
 | [SYN-authentication with reset and Bloom filter](syn-auth-reset-bloomfilter/README.md) | On the second SYN for the same source IP, destination IP, destination port, and protocol | Two bits in a data-plane Bloom filter; source port is excluded |
 | [SYN-authentication with cookie](syn-auth-cookie/README.md) | After a valid cookie ACK is received and the controller installs a whitelist entry; the client must reconnect after the reset | Source IP in a control-plane table |
 | [SYN Cookie proxy](syn-cookie/README.md) | Only after a valid cookie ACK starts the server-side handshake | Per-connection state; the source-IP whitelist code is disabled |
+| [Transparent SYN authentication with cookie](syn-auth-cookie-transparent/README.md) | After a valid cookie ACK starts the server-side handshake; the first connection can complete without a reset | Per-connection sequence translation for the first flow, then a client-IP whitelist for later flows |
 
 ## Why two reset methods admit a second SYN
 
