@@ -6,7 +6,8 @@ import ipaddress
 
 from p4utils.utils.helper import load_topo
 from p4utils.utils.sswitch_thrift_API import SimpleSwitchThriftAPI
-
+# FIFO
+from collections import deque
 
 class DigestController:
 
@@ -15,6 +16,10 @@ class DigestController:
         self.topo = load_topo("topology.json")
         self.thrift_port = self.topo.get_thrift_port(sw_name)
         self.controller = SimpleSwitchThriftAPI(self.thrift_port)
+        
+        # FIFO replacement
+        self.max_connections = 2048
+        self.connection_queue = deque()
 
     def recv_msg_digest(self, msg):
         topic, device_id, ctx_id, list_id, buffer_id, num = (
@@ -46,8 +51,29 @@ class DigestController:
                 self.controller.table_add(
                     "whitelist", "NoAction", [src]
                 )
-
+            # FIFO
             elif msg_type == 2:
+                # FIFO: Remove the oldest connection if full
+                if len(self.connection_queue) >= self.max_connections:
+
+                    old_h1, old_h2 = self.connection_queue[0]
+
+                    self.controller.table_delete(
+                        "connections", old_h1
+                    )
+
+                    self.controller.table_delete(
+                        "connections", old_h2
+                    )
+
+                    self.connection_queue.popleft()
+
+                    print("FIFO: Removed connection:",
+                          old_h1, old_h2)
+
+                # Store handles of the new connection
+                handles = []
+
                 for hash_value, diff in (
                     (arg1, arg2),
                     (arg3, arg4)
@@ -55,13 +81,40 @@ class DigestController:
                     print("connection added with Hash:",
                           hash_value, "diff:", diff)
 
-                    self.controller.table_add(
+                    handle = self.controller.table_add(
                         "connections",
                         "saveDifferenceValue",
                         [str(hash_value)],
                         [str(diff)]
                     )
 
+                    if handle is None:
+                        print("Failed to add connection entry")
+                        break
+
+                    handles.append(handle)
+
+                # Record the new connection
+                if len(handles) == 2:
+
+                    self.connection_queue.append(
+                        (handles[0], handles[1])
+                    )
+
+                    print("FIFO: Added connection:",
+                          handles[0], handles[1])
+
+                    print("Current connections:",
+                          len(self.connection_queue))
+
+                else:
+                    # Roll back incomplete connection
+                    for handle in handles:
+                        self.controller.table_delete(
+                            "connections", handle
+                        )
+
+                    print("Failed to install connection")
             else:
                 print("Unknown message type:", msg_type)
 
